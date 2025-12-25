@@ -78,13 +78,16 @@ export default function AgeCalculator() {
 
   // Animation variants
   const counterVariants = {
-    hidden: { scale: 0.8, opacity: 0 },
+  hidden: { 
+      scale: 0.8, 
+      opacity: 0 
+    },
     visible: (i: number) => ({
       scale: 1,
       opacity: 1,
       transition: {
         delay: i * 0.1,
-        type: "spring",
+        type: "spring" as const,  // Add 'as const' to make it literal type
         stiffness: 100
       }
     })
