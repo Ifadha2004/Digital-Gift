@@ -202,7 +202,7 @@ export default function Hero() {
               onClick={() => document.getElementById('timeline')?.scrollIntoView({ behavior: 'smooth' })}
               className="group relative px-10 py-5 bg-gradient-to-r from-primary via-secondary to-accent rounded-2xl text-2xl font-semibold text-white shadow-2xl shadow-primary/30 hover:shadow-primary/50 transition-all duration-500 overflow-hidden"
             >
-              {/* Shimmer effect */}
+
               <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
               
               <span className="relative flex items-center gap-4">
