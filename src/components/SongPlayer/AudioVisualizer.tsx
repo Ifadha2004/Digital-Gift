@@ -34,13 +34,9 @@
 //   const [displayedLyrics, setDisplayedLyrics] = useState<string>('')
 //   const [isTyping, setIsTyping] = useState(false)
 //   const [typingProgress, setTypingProgress] = useState(0)
-//   const [currentLyricIndex, setCurrentLyricIndex] = useState(0)
-//   const [lyricHistory, setLyricHistory] = useState<string[]>([])
   
 //   // Refs
 //   const audioRef = useRef<HTMLAudioElement>(null)
-//   const animationFrameRef = useRef<number>(0)
-//   // const typingTimeoutRef = useRef<NodeJS.Timeout>()
 //   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 //   const lyricQueueRef = useRef<string[]>([])
 //   const fullLyricsRef = useRef<string>('')
@@ -53,29 +49,54 @@
 //     lyricQueueRef.current = filteredLyrics
 //   }, [])
 
-//   // Handle audio time updates
+//   // Set up audio event listeners
 //   useEffect(() => {
-//     const updateProgress = () => {
-//       if (audioRef.current) {
-//         setCurrentTime(audioRef.current.currentTime)
-//       }
-//       animationFrameRef.current = requestAnimationFrame(updateProgress)
+//     const audio = audioRef.current
+//     if (!audio) return
+
+//     const handleLoadedMetadata = () => {
+//       console.log('Audio loaded, duration:', audio.duration)
+//       setDuration(audio.duration)
 //     }
 
-//     if (isPlaying) {
-//       animationFrameRef.current = requestAnimationFrame(updateProgress)
-//     } else {
-//       if (animationFrameRef.current) {
-//         cancelAnimationFrame(animationFrameRef.current)
+//     const handleTimeUpdate = () => {
+//       setCurrentTime(audio.currentTime)
+//     }
+
+//     const handleEnded = () => {
+//       setIsPlaying(false)
+//       if (repeat) {
+//         setTimeout(() => {
+//           audio.currentTime = 0
+//           audio.play()
+//           setIsPlaying(true)
+//           startLyricsTyping()
+//         }, 500)
 //       }
 //     }
 
+//     // Add event listeners
+//     audio.addEventListener('loadedmetadata', handleLoadedMetadata)
+//     audio.addEventListener('timeupdate', handleTimeUpdate)
+//     audio.addEventListener('ended', handleEnded)
+
+//     // Initial load
+//     if (audio.readyState >= 1) { // HAVE_ENOUGH_DATA or more
+//       setDuration(audio.duration)
+//     }
+
+//     // Cleanup
 //     return () => {
-//       if (animationFrameRef.current) {
-//         cancelAnimationFrame(animationFrameRef.current)
+//       audio.removeEventListener('loadedmetadata', handleLoadedMetadata)
+//       audio.removeEventListener('timeupdate', handleTimeUpdate)
+//       audio.removeEventListener('ended', handleEnded)
+      
+//       // Clear typing timeout
+//       if (typingTimeoutRef.current) {
+//         clearTimeout(typingTimeoutRef.current)
 //       }
 //     }
-//   }, [isPlaying])
+//   }, [repeat])
 
 //   // Start typing effect when song plays
 //   useEffect(() => {
@@ -91,19 +112,19 @@
 //   }, [isPlaying])
 
 //   const startLyricsTyping = () => {
+//     if (isTyping) return
+    
 //     setIsTyping(true)
 //     setDisplayedLyrics('')
-//     setCurrentLyricIndex(0)
 //     setTypingProgress(0)
-//     setLyricHistory([])
     
-//     // Start typing the full lyrics
 //     typeFullLyrics()
 //   }
 
 //   const stopLyricsTyping = () => {
 //     if (typingTimeoutRef.current) {
 //       clearTimeout(typingTimeoutRef.current)
+//       typingTimeoutRef.current = null
 //     }
 //     setIsTyping(false)
 //   }
@@ -120,13 +141,23 @@
 //         currentChar++
         
 //         // Calculate typing speed based on character
-//         const currentCharText = fullLyrics.charAt(currentChar)
-//         const isPunctuation = [',', '.', '!', '?', ';', ':', '\n'].includes(currentCharText)
-//         const typingSpeed = isPunctuation ? 300 : 50 // Slower for punctuation and line breaks
+//         const currentCharText = fullLyrics.charAt(currentChar - 1)
+//         const nextCharText = fullLyrics.charAt(currentChar)
+//         const isPunctuation = [',', '.', '!', '?', ';', ':', '\n', ' '].includes(currentCharText)
+//         const isDoubleLineBreak = currentCharText === '\n' && nextCharText === '\n'
+        
+//         // Adjust typing speed
+//         let typingSpeed = 50 // Normal speed
+//         if (isDoubleLineBreak) {
+//           typingSpeed = 500 // Extra pause for paragraph breaks
+//         } else if (isPunctuation) {
+//           typingSpeed = 150 // Pause for punctuation
+//         }
         
 //         typingTimeoutRef.current = setTimeout(typeNextChar, typingSpeed)
 //       } else {
 //         setIsTyping(false)
+//         typingTimeoutRef.current = null
 //       }
 //     }
     
@@ -134,17 +165,26 @@
 //   }
 
 //   // Audio controls
-//   const togglePlay = () => {
+//   const togglePlay = async () => {
 //     const audio = audioRef.current
 //     if (!audio) return
 
-//     if (isPlaying) {
-//       audio.pause()
+//     try {
+//       if (isPlaying) {
+//         audio.pause()
+//         setIsPlaying(false)
+//       } else {
+//         // If duration is 0, the audio might not be loaded yet
+//         if (duration === 0) {
+//           await audio.load()
+//         }
+        
+//         await audio.play()
+//         setIsPlaying(true)
+//       }
+//     } catch (error) {
+//       console.error('Audio playback error:', error)
 //       setIsPlaying(false)
-//     } else {
-//       audio.play()
-//         .then(() => setIsPlaying(true))
-//         .catch(error => console.error('Error playing audio:', error))
 //     }
 //   }
 
@@ -191,20 +231,67 @@
 //   }
 
 //   const formatTime = (time: number) => {
+//     if (isNaN(time) || !isFinite(time)) return '0:00'
 //     const minutes = Math.floor(time / 60)
 //     const seconds = Math.floor(time % 60)
 //     return `${minutes}:${seconds.toString().padStart(2, '0')}`
 //   }
 
-//   // Handle audio loaded metadata
-//   const handleLoadedMetadata = () => {
-//     if (audioRef.current) {
-//       setDuration(audioRef.current.duration)
+//   // Handle progress bar click
+//   const handleProgressClick = (e: React.MouseEvent<HTMLDivElement>) => {
+//     const progressBar = e.currentTarget
+//     const rect = progressBar.getBoundingClientRect()
+//     const x = e.clientX - rect.left
+//     const percentage = Math.max(0, Math.min(1, x / rect.width))
+//     const newTime = percentage * duration
+//     seekTo(newTime)
+//   }
+
+//   // Handle progress bar drag
+//   const [isDragging, setIsDragging] = useState(false)
+
+//   const handleDragStart = (e: React.MouseEvent<HTMLDivElement>) => {
+//     setIsDragging(true)
+//     const progressBar = e.currentTarget
+//     const rect = progressBar.getBoundingClientRect()
+//     const x = e.clientX - rect.left
+//     const percentage = Math.max(0, Math.min(1, x / rect.width))
+//     const newTime = percentage * duration
+//     seekTo(newTime)
+    
+//     const handleMouseMove = (moveEvent: MouseEvent) => {
+//       if (!isDragging) return
+//       const rect = progressBar.getBoundingClientRect()
+//       const x = moveEvent.clientX - rect.left
+//       const percentage = Math.max(0, Math.min(1, x / rect.width))
+//       const newTime = percentage * duration
+//       seekTo(newTime)
 //     }
+    
+//     const handleMouseUp = () => {
+//       setIsDragging(false)
+//       document.removeEventListener('mousemove', handleMouseMove)
+//       document.removeEventListener('mouseup', handleMouseUp)
+//     }
+    
+//     document.addEventListener('mousemove', handleMouseMove)
+//     document.addEventListener('mouseup', handleMouseUp)
+    
+//     e.preventDefault()
 //   }
 
 //   // Calculate progress percentage
 //   const progressPercentage = duration > 0 ? (currentTime / duration) * 100 : 0
+
+//   // Debug log to see what's happening
+//   useEffect(() => {
+//     console.log('Progress update:', {
+//       currentTime,
+//       duration,
+//       progressPercentage,
+//       isPlaying
+//     })
+//   }, [currentTime, duration, progressPercentage, isPlaying])
 
 //   return (
 //     <section id="song-player" className="min-h-screen py-24 bg-gradient-to-b from-dark-900 to-dark-800 relative overflow-hidden">
@@ -369,7 +456,7 @@
 //                   </div>
 //                 </div>
 
-//                 {/* Enhanced Progress Bar - FIXED */}
+//                 {/* Enhanced Progress Bar - SIMPLIFIED AND FIXED */}
 //                 <div className="space-y-4">
 //                   <div className="flex items-center justify-between">
 //                     <span className="text-sm font-mono text-primary">{formatTime(currentTime)}</span>
@@ -378,40 +465,30 @@
 //                       <span className="text-sm font-mono text-light/50">{formatTime(duration)}</span>
 //                     </div>
 //                   </div>
-//                   <div className="relative h-3 bg-gradient-to-r from-dark-700 to-dark-800 rounded-full overflow-hidden">
+//                   <div 
+//                     className="relative h-3 bg-gradient-to-r from-dark-700 to-dark-800 rounded-full overflow-hidden cursor-pointer group"
+//                     onClick={handleProgressClick}
+//                   >
+//                     {/* Progress Bar Background */}
+//                     <div className="absolute inset-0 bg-gradient-to-r from-dark-700 to-dark-800" />
+                    
 //                     {/* Progress Bar Fill */}
 //                     <div 
-//                       className="absolute left-0 top-0 h-full bg-gradient-to-r from-primary via-secondary to-accent rounded-full"
+//                       className="absolute left-0 top-0 h-full bg-gradient-to-r from-primary via-secondary to-accent rounded-full transition-all duration-100"
 //                       style={{ width: `${progressPercentage}%` }}
 //                     />
                     
 //                     {/* Draggable Handle */}
-//                     <div
-//                       className="absolute h-6 w-6 -top-1.5 rounded-full bg-white cursor-pointer shadow-neon border-2 border-dark hover:scale-125 transition-transform"
-//                       style={{ left: `${progressPercentage}%` }}
-//                       onMouseDown={(e) => {
-//                         const progressBar = e.currentTarget.parentElement
-//                         if (!progressBar) return
-                        
-//                         const rect = progressBar.getBoundingClientRect()
-//                         const handleMouseMove = (moveEvent: MouseEvent) => {
-//                           const x = moveEvent.clientX - rect.left
-//                           const percentage = Math.max(0, Math.min(1, x / rect.width))
-//                           const newTime = percentage * duration
-//                           seekTo(newTime)
-//                         }
-                        
-//                         const handleMouseUp = () => {
-//                           document.removeEventListener('mousemove', handleMouseMove)
-//                           document.removeEventListener('mouseup', handleMouseUp)
-//                         }
-                        
-//                         document.addEventListener('mousemove', handleMouseMove)
-//                         document.addEventListener('mouseup', handleMouseUp)
-                        
-//                         e.preventDefault()
-//                       }}
-//                     />
+//                     {duration > 0 && (
+//                       <div
+//                         className="absolute h-6 w-6 -top-1.5 rounded-full bg-white cursor-grab active:cursor-grabbing shadow-neon border-2 border-dark hover:scale-125 transition-transform opacity-0 group-hover:opacity-100"
+//                         style={{ left: `${Math.max(0, Math.min(progressPercentage, 100))}%` }}
+//                         onMouseDown={(e) => {
+//                           e.stopPropagation()
+//                           handleDragStart(e as any)
+//                         }}
+//                       />
+//                     )}
 //                   </div>
 //                 </div>
 
@@ -466,7 +543,7 @@
 //                       <div className="flex-1 relative">
 //                         <div className="h-2 bg-dark-700 rounded-full overflow-hidden">
 //                           <div 
-//                             className="h-full bg-gradient-to-r from-primary to-accent rounded-full"
+//                             className="h-full bg-gradient-to-r from-primary to-accent rounded-full transition-all duration-100"
 //                             style={{ width: `${isMuted ? 0 : volume * 100}%` }}
 //                           />
 //                         </div>
@@ -592,10 +669,8 @@
 //                     <div className="absolute bottom-0 left-0 right-0">
 //                       <div className="h-1 bg-dark-700 rounded-full overflow-hidden">
 //                         <motion.div
-//                           className="h-full bg-gradient-to-r from-primary to-secondary rounded-full"
-//                           initial={{ width: '0%' }}
-//                           animate={{ width: `${typingProgress}%` }}
-//                           transition={{ duration: 0.1 }}
+//                           className="h-full bg-gradient-to-r from-primary to-secondary rounded-full transition-all duration-100"
+//                           style={{ width: `${typingProgress}%` }}
 //                         />
 //                       </div>
 //                     </div>
@@ -654,13 +729,11 @@
 //         </div>
 //       </div>
       
-//       {/* Hidden audio element */}
+//       {/* Hidden audio element - REMOVED duplicate event handlers */}
 //       <audio
 //         ref={audioRef}
 //         src="/audio/song.mp3"
 //         preload="metadata"
-//         onLoadedMetadata={handleLoadedMetadata}
-//         onTimeUpdate={() => audioRef.current && setCurrentTime(audioRef.current.currentTime)}
 //         className="hidden"
 //       />
       
@@ -669,7 +742,6 @@
 //     </section>
 //   )
 // }
-
 
 // src/components/SongPlayer/AudioVisualizer.tsx
 'use client'
@@ -703,7 +775,7 @@ export default function AudioVisualizer() {
   const [isMuted, setIsMuted] = useState(false)
   const [repeat, setRepeat] = useState(false)
   
-  // Lyrics state
+  // Lyrics state - SIMPLIFIED
   const [displayedLyrics, setDisplayedLyrics] = useState<string>('')
   const [isTyping, setIsTyping] = useState(false)
   const [typingProgress, setTypingProgress] = useState(0)
@@ -711,15 +783,17 @@ export default function AudioVisualizer() {
   // Refs
   const audioRef = useRef<HTMLAudioElement>(null)
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const lyricQueueRef = useRef<string[]>([])
   const fullLyricsRef = useRef<string>('')
+  const totalCharsRef = useRef<number>(0)
+  const currentCharIndexRef = useRef<number>(0)
 
   // Initialize full lyrics text
   useEffect(() => {
     // Remove empty lines for better flow
     const filteredLyrics = lyricsData.lyrics.filter(line => line.trim() !== '')
     fullLyricsRef.current = filteredLyrics.join('\n\n')
-    lyricQueueRef.current = filteredLyrics
+    totalCharsRef.current = fullLyricsRef.current.length
+    currentCharIndexRef.current = 0
   }, [])
 
   // Set up audio event listeners
@@ -728,7 +802,6 @@ export default function AudioVisualizer() {
     if (!audio) return
 
     const handleLoadedMetadata = () => {
-      console.log('Audio loaded, duration:', audio.duration)
       setDuration(audio.duration)
     }
 
@@ -743,7 +816,7 @@ export default function AudioVisualizer() {
           audio.currentTime = 0
           audio.play()
           setIsPlaying(true)
-          startLyricsTyping()
+          resetLyrics()
         }, 500)
       }
     }
@@ -754,7 +827,7 @@ export default function AudioVisualizer() {
     audio.addEventListener('ended', handleEnded)
 
     // Initial load
-    if (audio.readyState >= 1) { // HAVE_ENOUGH_DATA or more
+    if (audio.readyState >= 1) {
       setDuration(audio.duration)
     }
 
@@ -767,31 +840,38 @@ export default function AudioVisualizer() {
       // Clear typing timeout
       if (typingTimeoutRef.current) {
         clearTimeout(typingTimeoutRef.current)
+        typingTimeoutRef.current = null
       }
     }
   }, [repeat])
 
-  // Start typing effect when song plays
+  // Start/stop typing based on play state - SIMPLIFIED
   useEffect(() => {
-    if (isPlaying) {
+    if (isPlaying && !isTyping) {
+      // Start typing
       startLyricsTyping()
-    } else {
+    } else if (!isPlaying && isTyping) {
+      // Stop typing
       stopLyricsTyping()
     }
 
     return () => {
-      stopLyricsTyping()
+      if (!isPlaying && typingTimeoutRef.current) {
+        clearTimeout(typingTimeoutRef.current)
+        typingTimeoutRef.current = null
+      }
     }
   }, [isPlaying])
 
   const startLyricsTyping = () => {
-    if (isTyping) return
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+      typingTimeoutRef.current = null
+    }
     
     setIsTyping(true)
-    setDisplayedLyrics('')
-    setTypingProgress(0)
-    
-    typeFullLyrics()
+    // Start typing from current position
+    typeNextCharacter()
   }
 
   const stopLyricsTyping = () => {
@@ -802,39 +882,61 @@ export default function AudioVisualizer() {
     setIsTyping(false)
   }
 
-  const typeFullLyrics = () => {
+  const resetLyrics = () => {
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+      typingTimeoutRef.current = null
+    }
+    setDisplayedLyrics('')
+    setTypingProgress(0)
+    currentCharIndexRef.current = 0
+    setIsTyping(false)
+  }
+
+  const typeNextCharacter = () => {
     const fullLyrics = fullLyricsRef.current
-    let currentChar = 0
-    const totalChars = fullLyrics.length
+    const totalChars = totalCharsRef.current
     
-    const typeNextChar = () => {
-      if (currentChar < totalChars) {
-        setDisplayedLyrics(fullLyrics.substring(0, currentChar + 1))
-        setTypingProgress((currentChar / totalChars) * 100)
-        currentChar++
-        
-        // Calculate typing speed based on character
-        const currentCharText = fullLyrics.charAt(currentChar - 1)
-        const nextCharText = fullLyrics.charAt(currentChar)
-        const isPunctuation = [',', '.', '!', '?', ';', ':', '\n', ' '].includes(currentCharText)
-        const isDoubleLineBreak = currentCharText === '\n' && nextCharText === '\n'
-        
-        // Adjust typing speed
-        let typingSpeed = 50 // Normal speed
-        if (isDoubleLineBreak) {
-          typingSpeed = 500 // Extra pause for paragraph breaks
-        } else if (isPunctuation) {
-          typingSpeed = 150 // Pause for punctuation
-        }
-        
-        typingTimeoutRef.current = setTimeout(typeNextChar, typingSpeed)
-      } else {
-        setIsTyping(false)
-        typingTimeoutRef.current = null
-      }
+    if (currentCharIndexRef.current >= totalChars || !isPlaying) {
+      setIsTyping(false)
+      return
+    }
+
+    // Update displayed text
+    const newText = fullLyrics.substring(0, currentCharIndexRef.current + 1)
+    setDisplayedLyrics(newText)
+    setTypingProgress(((currentCharIndexRef.current + 1) / totalChars) * 100)
+    
+    // Calculate typing speed based on character
+    const currentCharText = fullLyrics.charAt(currentCharIndexRef.current)
+    const nextCharText = fullLyrics.charAt(currentCharIndexRef.current + 1)
+    const isPunctuation = [',', '.', '!', '?', ';', ':', '\n', ' '].includes(currentCharText)
+    const isDoubleLineBreak = currentCharText === '\n' && nextCharText === '\n'
+    
+    // Adjust typing speed
+    let typingSpeed = 50 // Normal speed
+    if (isDoubleLineBreak) {
+      typingSpeed = 500 // Extra pause for paragraph breaks
+    } else if (isPunctuation) {
+      typingSpeed = 150 // Pause for punctuation
     }
     
-    typeNextChar()
+    // Move to next character
+    currentCharIndexRef.current++
+    
+    // Schedule next character
+    typingTimeoutRef.current = setTimeout(() => {
+      if (isPlaying) {
+        typeNextCharacter()
+      }
+    }, typingSpeed)
+  }
+
+  // Reset lyrics when song seeks to beginning
+  const resetLyricsIfNeeded = (newTime: number) => {
+    if (newTime < 5 && currentCharIndexRef.current > totalCharsRef.current * 0.1) {
+      resetLyrics()
+    }
   }
 
   // Audio controls
@@ -864,6 +966,7 @@ export default function AudioVisualizer() {
   const seekTo = (time: number) => {
     const audio = audioRef.current
     if (audio) {
+      resetLyricsIfNeeded(time)
       audio.currentTime = time
       setCurrentTime(time)
     }
@@ -873,6 +976,7 @@ export default function AudioVisualizer() {
     const audio = audioRef.current
     if (audio) {
       const newTime = Math.max(0, audio.currentTime - 10)
+      resetLyricsIfNeeded(newTime)
       audio.currentTime = newTime
       setCurrentTime(newTime)
     }
@@ -930,6 +1034,7 @@ export default function AudioVisualizer() {
     const x = e.clientX - rect.left
     const percentage = Math.max(0, Math.min(1, x / rect.width))
     const newTime = percentage * duration
+    resetLyricsIfNeeded(newTime)
     seekTo(newTime)
     
     const handleMouseMove = (moveEvent: MouseEvent) => {
@@ -938,6 +1043,7 @@ export default function AudioVisualizer() {
       const x = moveEvent.clientX - rect.left
       const percentage = Math.max(0, Math.min(1, x / rect.width))
       const newTime = percentage * duration
+      resetLyricsIfNeeded(newTime)
       seekTo(newTime)
     }
     
@@ -955,16 +1061,6 @@ export default function AudioVisualizer() {
 
   // Calculate progress percentage
   const progressPercentage = duration > 0 ? (currentTime / duration) * 100 : 0
-
-  // Debug log to see what's happening
-  useEffect(() => {
-    console.log('Progress update:', {
-      currentTime,
-      duration,
-      progressPercentage,
-      isPlaying
-    })
-  }, [currentTime, duration, progressPercentage, isPlaying])
 
   return (
     <section id="song-player" className="min-h-screen py-24 bg-gradient-to-b from-dark-900 to-dark-800 relative overflow-hidden">
@@ -1129,7 +1225,7 @@ export default function AudioVisualizer() {
                   </div>
                 </div>
 
-                {/* Enhanced Progress Bar - SIMPLIFIED AND FIXED */}
+                {/* Enhanced Progress Bar */}
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-mono text-primary">{formatTime(currentTime)}</span>
@@ -1254,7 +1350,7 @@ export default function AudioVisualizer() {
               {/* Player Stats */}
               <div className="grid grid-cols-3 gap-4">
                 <div className="bg-dark-800/50 backdrop-blur-sm rounded-2xl p-4 text-center border border-primary/10">
-                  <div className="text-2xl font-bold text-primary">{lyricQueueRef.current.length}</div>
+                  <div className="text-2xl font-bold text-primary">{lyricsData.lyrics.filter(line => line.trim() !== '').length}</div>
                   <div className="text-sm text-light/60 mt-1">Lyric Lines</div>
                 </div>
                 <div className="bg-dark-800/50 backdrop-blur-sm rounded-2xl p-4 text-center border border-secondary/10">
@@ -1297,7 +1393,7 @@ export default function AudioVisualizer() {
                   </div>
                 </div>
 
-                {/* Lyrics Display Area - SIMPLIFIED */}
+                {/* Lyrics Display Area */}
                 <div className="flex-1 relative overflow-hidden">
                   {/* Background Glow */}
                   <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/5 to-transparent animate-pulse" />
@@ -1402,7 +1498,7 @@ export default function AudioVisualizer() {
         </div>
       </div>
       
-      {/* Hidden audio element - REMOVED duplicate event handlers */}
+      {/* Hidden audio element */}
       <audio
         ref={audioRef}
         src="/audio/song.mp3"
