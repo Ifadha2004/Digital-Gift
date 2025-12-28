@@ -5,7 +5,8 @@ import AgeCalculator from '@/components/BirthdayCounter/AgeCalculator'
 import AudioVisualizer from '@/components/SongPlayer/AudioVisualizer'
 import HeartfeltMessage from '@/components/MessageSection/HeartfeltMessage'
 import FloatingNotes from '@/components/MessagesInBottle/FloatingNotes'
-import PromiseCountdown from '@/components/NextChapter/PromiseCountdown'
+// import PromiseCountdown from '@/components/NextChapter/PromiseCountdown'
+import Footer from '@/components/shared/Footer'
 import PageTransition from '@/components/shared/PageTransition'
 
 export default function Home() {
@@ -47,10 +48,7 @@ export default function Home() {
           <FloatingNotes />
         </section>
 
-        {/* Next Chapter */}
-        <section id="next-chapter" className="min-h-screen py-20 relative">
-          <PromiseCountdown />
-        </section>
+        <Footer />
       </main>
     </PageTransition>
   )

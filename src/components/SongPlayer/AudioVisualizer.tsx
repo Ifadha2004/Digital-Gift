@@ -1109,7 +1109,7 @@ export default function AudioVisualizer() {
           <div className="inline-flex items-center gap-4 mb-6">
             <Sparkles className="w-8 h-8 text-primary animate-pulse-soft" />
             <span className="text-primary font-semibold tracking-widest text-lg uppercase bg-gradient-to-r from-primary/20 to-secondary/20 px-6 py-2 rounded-full">
-              Your Personal Song
+              A Personal Song - Just for you MyLOVE!
             </span>
             <Heart className="w-8 h-8 text-secondary fill-secondary animate-pulse" />
           </div>
