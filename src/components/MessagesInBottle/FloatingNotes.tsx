@@ -63,7 +63,7 @@ const messages = [
     color: "electric-purple",
     icon: "💝",
     date: "October 3",
-    location: "Always with me",
+    location: "You are the soul of my soul",
     fullMessage: "I carry your heart with me, I carry it in my heart. Every beat reminds me of you, every moment feels shared even when we're apart. You're my constant companion in this journey."
   },
   {

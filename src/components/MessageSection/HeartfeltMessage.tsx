@@ -27,7 +27,7 @@ On your special day, I just want you to know how incredibly loved you are. You m
 
 May this year bring you happiness, peace, success, and everything your heart desires. Until the day I can finally see you again, hold your hand, and celebrate moments like this together — know that my love is constant, loyal, and endlessly yours.
 
-Happy Birthday, my everything. ❤️`
+Happy Birthday, my wonderful man, my hero, and my everything. ❤️`
 
 export default function HeartfeltMessage() {
   const [isLocked, setIsLocked] = useState(true)
